@@ -1,0 +1,114 @@
+// A real server and worker with a scripted model: the button shows where a session was left, and hides it; it opens by itself only once the settings say so.
+
+import { equal } from "node:assert/strict";
+import { cp, mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+	BACKGROUND_CONTEXT as context,
+	idOf,
+	sessionOf,
+	ThingsList,
+	until,
+	uuidv7,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { AgentConversation, AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	DESKTOP,
+	ids,
+	openPage,
+	owner,
+	TEST_MODEL_PROVIDER,
+	testModelProvider,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { Recap, SettingsKind } from "../contract.ts";
+
+// The plugin is built from a copy without node_modules, as a Pi loads it: Pi Roam's contract files resolved inside the
+// plugin's own folder are refused by the build.
+const ROOT = await mkdtemp(join(tmpdir(), "where-we-at-"));
+await cp(fileURLToPath(new URL("../", import.meta.url)), ROOT, {
+	recursive: true,
+	filter: (path) => !/node_modules|\.git$/.test(path),
+});
+
+it("recaps on request only", async () => {
+	const page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
+	const t = page.server;
+	try {
+		const me = page.as;
+		const pi = await t.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
+		const provider = await testModelProvider(
+			t,
+			{
+				workspace: pi,
+				by: me,
+				script: ["- You greeted Pi\n- Nothing is waiting on you"],
+			},
+			context,
+		);
+		const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
+		const session = await t.host.root(async (ctx) => {
+			const made = await makeWorkspace(
+				await ctx.get(Things, {}),
+				SessionWorkspace,
+				{ workspace: pi, name: "Errands", input: { model }, by: { kind: "person", person: me.person } },
+				ctx,
+			);
+			return sessionOf(made.workspace);
+		}, context);
+		const client = await t.client(me, context);
+		await (async (ctx: typeof context) => {
+			const things = await client.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "" }, ctx);
+			const [row] = (await until(things.list, (list) => list.rows.length > 0, within("the agent", ctx))).rows;
+			const agent = await client.get(AgentKind.contract, { workspace: session, thing: idOf(AgentKind, row!)! }, ctx);
+			const main = (await until(agent.main, (key) => key !== null, within("main", ctx)))!;
+			const feed = await client.get(AgentConversation, { session, conversation: main }, ctx);
+			await withTicks(feed, "send")!.submit({ parts: ["Hi!"], whenBusy: "steer", requestId: uuidv7() }, ctx);
+			await until(
+				feed.view!,
+				(view) => JSON.stringify(view)?.includes("greeted Pi") ?? false,
+				within("the answer", ctx),
+			);
+			const recaps = withTicks(await client.get(Recap, { session }, ctx), "send")!;
+			const first = await recaps.recap({ conversation: main, known: null }, ctx);
+			equal(first.lines?.length, 2);
+			const again = await recaps.recap({ conversation: main, known: first.upTo }, ctx);
+			equal(again.lines, null);
+		})(context);
+		await page.open(`/w/${pi}/${session}`);
+		await page.browser.wait("document.querySelector('[data-where-we-at-toggle]')");
+		const thing = await t.host.root(async (ctx) => {
+			const one = await ctx.get(OneThing, { kind: SettingsKind.name });
+			return until(one.thing, (id) => id !== "", within("the settings", ctx));
+		}, context);
+		const stale = () =>
+			page.browser.evaluate(
+				`localStorage.setItem("jeremynikolic.where-we-at.seen.${session}", "${Date.now() - 7_200_000}")`,
+			);
+		// Off by default: a stale session opens nothing.
+		await stale();
+		await page.open(`/w/${pi}/${session}`);
+		await page.browser.wait("document.querySelector('[data-where-we-at-toggle]')");
+		equal(await page.browser.evaluate("document.querySelector('[data-where-we-at]') === null"), true);
+		await page.open(`/w/${pi}/t/${thing}/settings`);
+		await page.browser.click("[data-where-we-at-auto]");
+		await page.browser.wait(
+			"document.querySelector('[data-where-we-at-auto]').getAttribute('aria-checked') === 'true'",
+		);
+		await page.browser.wait("document.querySelector('[data-where-we-at-prompt]').value.length > 100");
+		await stale();
+		await page.open(`/w/${pi}/${session}`);
+		await page.browser.wait("document.querySelector('[data-where-we-at] li')");
+		await page.browser.click("[data-where-we-at-refresh]:not([disabled])");
+		await page.browser.wait("document.querySelector('[data-where-we-at] li')");
+		await page.browser.click("[data-where-we-at-close]");
+		await page.browser.wait("!document.querySelector('[data-where-we-at]')");
+	} finally {
+		await page.close(context);
+	}
+});

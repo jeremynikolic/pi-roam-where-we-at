@@ -12,6 +12,7 @@ import { isReturn } from "./away.ts";
 import { Options, Recap, SettingsKind } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { whereWeAtPlugin } from "./plugin.ts";
+import { RecapView } from "./recap-view.tsx";
 import { SETTINGS_READ, Settings } from "./settings.tsx";
 
 export default defineFacet((_host, self) => {
@@ -34,7 +35,7 @@ function SummaryPart({ where }: ComposerButtonProps) {
 const READ = [] as const;
 const SEEN = "jeremynikolic.where-we-at.seen.";
 const OPTIONS = ["options"] as const;
-const KEPT = "jeremynikolic.where-we-at.recap.";
+const KEPT = "jeremynikolic.where-we-at.kept.";
 
 function SummaryToggle({
 	session,
@@ -163,7 +164,7 @@ function useReturn(session: SessionId | undefined, back: () => void): void {
 	}, [session, autoOpen, staleMinutes, back]);
 }
 
-type Kept = { readonly upTo: number; readonly lines: readonly string[]; readonly prompt: string };
+type Kept = { readonly upTo: number; readonly text: string; readonly prompt: string };
 
 function keptRecap(key: string): Kept | null {
 	const stored = localStorage.getItem(key);
@@ -187,12 +188,12 @@ function SummaryPane({
 	const { t } = useMessages(messages);
 	const settings = useHeld(Options, {}, OPTIONS);
 	const prompt = settings.kind === "ready" ? settings.held.data.options?.prompt : undefined;
-	const [lines, setLines] = useState<readonly string[] | null>(null);
+	const [text, setText] = useState<string | null>(null);
 	const [failed, setFailed] = useState<string>();
 	// How often Refresh was pressed: from then on a new recap is asked for, also when nothing was added.
 	const [refreshed, setRefreshed] = useState(0);
 	const refresh = () => {
-		setLines(null);
+		setText(null);
 		setFailed(undefined);
 		setRefreshed((times) => times + 1);
 	};
@@ -208,10 +209,10 @@ function SummaryPane({
 		).then((result) => {
 			if (!current) return;
 			if (result.kind === "failed") return setFailed(result.error);
-			const { upTo, lines } = result.value;
-			const shown = lines ?? kept?.lines ?? [];
-			if (lines !== null) localStorage.setItem(key, JSON.stringify({ upTo, lines, prompt }));
-			setLines(shown);
+			const { upTo, text } = result.value;
+			const shown = text ?? kept?.text ?? "";
+			if (text !== null) localStorage.setItem(key, JSON.stringify({ upTo, text, prompt }));
+			setText(shown);
 		});
 		return () => {
 			current = false;
@@ -229,7 +230,7 @@ function SummaryPane({
 				transform: "translate(-50%, -50%)",
 				zIndex: 50,
 				boxSizing: "border-box",
-				width: "min(32rem, calc(100vw - 2rem))",
+				width: "min(44rem, calc(100vw - 2rem))",
 				maxHeight: "70vh",
 				overflowY: "auto",
 				padding: "0.75rem 1rem",
@@ -260,42 +261,12 @@ function SummaryPane({
 			</div>
 			{problem !== undefined ? (
 				<p role="alert">{problem}</p>
-			) : lines === null || lines.length === 0 ? (
-				<p>{lines === null ? t("loading") : t("empty")}</p>
+			) : text === null || text === "" ? (
+				<p>{text === null ? t("loading") : t("empty")}</p>
 			) : (
-				<SummaryText lines={lines} />
+				<RecapView text={text} />
 			)}
 		</aside>,
 		document.body,
-	);
-}
-
-/** Prose as paragraphs, runs of bullet lines as lists. */
-function SummaryText({ lines }: { readonly lines: readonly string[] }) {
-	const blocks: { readonly bullets: boolean; readonly lines: string[] }[] = [];
-	for (const line of lines) {
-		const bullets = line.startsWith("- ");
-		const text = bullets ? line.slice(2) : line;
-		const last = blocks.at(-1);
-		if (bullets && last?.bullets) last.lines.push(text);
-		else blocks.push({ bullets, lines: [text] });
-	}
-	return blocks.map((block, index) =>
-		block.bullets ? (
-			// biome-ignore lint/suspicious/noArrayIndexKey: the summary is replaced whole.
-			<ul key={index} style={{ margin: "0.5rem 0 0", paddingInlineStart: "1.25rem" }}>
-				{block.lines.map((line, at) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: the summary is replaced whole.
-					<li key={at} style={{ marginBlockEnd: "0.25rem" }}>
-						{line}
-					</li>
-				))}
-			</ul>
-		) : (
-			// biome-ignore lint/suspicious/noArrayIndexKey: the summary is replaced whole.
-			<p key={index} style={{ margin: "0.5rem 0 0", lineHeight: 1.5 }}>
-				{block.lines[0]}
-			</p>
-		),
 	);
 }

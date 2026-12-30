@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-where-we-at",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Where we at: a recap of where a Pi Roam session stands, at the press of a button.",
 	"keywords": [
 		"pi-roam-plugin"

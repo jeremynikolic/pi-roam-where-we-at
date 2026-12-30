@@ -6,7 +6,7 @@ import { admitBySessionAccess, defineExtension, defineTask, type EntryRecord } f
 import { HarnessPlugins, SessionHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { DEFAULT_PROMPT, Options, Recap } from "./contract.ts";
 import { whereWeAtPlugin } from "./plugin.ts";
-import { linesOf, type Said, transcriptOf } from "./summarize.ts";
+import { FORMATS, type Said, textOf, transcriptOf } from "./summarize.ts";
 
 const ENTRIES = 80;
 const PER_MESSAGE = 4_000;
@@ -16,7 +16,7 @@ type Input = {
 	readonly known: number | null;
 	readonly prompt: string;
 };
-type Result = { upTo: number; lines: string[] | null };
+type Result = { upTo: number; text: string | null };
 
 const RecapTask = defineTask<Input, { phase: "ask" }, Result>({
 	name: whereWeAtPlugin.id("recap"),
@@ -29,24 +29,24 @@ const RecapTask = defineTask<Input, { phase: "ask" }, Result>({
 			try {
 				const page = await runtime.entries({ order: "descending" }, ENTRIES, undefined, context);
 				const upTo = Number(page.items[0]?.id ?? 0);
-				if (upTo === task.input.known) return finish({ upTo, lines: null });
+				if (upTo === task.input.known) return finish({ upTo, text: null });
 				const transcript = transcriptOf(saidIn([...page.items].reverse()), TRANSCRIPT);
-				if (transcript === "") return finish({ upTo, lines: [] });
+				if (transcript === "") return finish({ upTo, text: "" });
 				const ref = (await runtime.agent(context)).model;
 				const model = ref && runtime.models.getModel(ref.provider, ref.modelId);
 				if (!model) throw new Error("this thread's model isn't available");
 				const answer = await runtime.models.completeSimple(
 					model,
 					{
-						systemPrompt: task.input.prompt,
+						systemPrompt: `${task.input.prompt}\n\n${FORMATS}`,
 						messages: [{ role: "user", content: transcript, timestamp: Date.now() }],
 					},
-					{ signal: context.abortSignal, maxTokens: 2_000 },
+					{ signal: context.abortSignal, maxTokens: 8_000 },
 				);
 				if (answer.stopReason === "error" || answer.stopReason === "aborted")
 					throw new Error(answer.errorMessage ?? answer.stopReason);
-				const lines = linesOf(answer.content.map((part) => (part.type === "text" ? part.text : "")).join(""));
-				return finish({ upTo, lines });
+				const text = textOf(answer.content.map((part) => (part.type === "text" ? part.text : "")).join(""));
+				return finish({ upTo, text });
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
 				return runtime.commit(
@@ -77,7 +77,7 @@ export default defineFacet((host) => {
 					const prompt = set?.prompt.trim() || DEFAULT_PROMPT;
 					const id = conversationId(conversation);
 					const found = await open.durable.conversation(id, ctx);
-					if (found === undefined) return { upTo: 0, lines: [] };
+					if (found === undefined) return { upTo: 0, text: "" };
 					const task = await found.commit(
 						(tx) =>
 							tx.createTask(

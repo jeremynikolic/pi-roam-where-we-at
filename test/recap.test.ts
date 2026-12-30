@@ -47,7 +47,9 @@ it("recaps on request only", async () => {
 			{
 				workspace: pi,
 				by: me,
-				script: ["- You greeted Pi\n- Nothing is waiting on you"],
+				script: [
+					'- You greeted Pi\n- Nothing is waiting on you\n\n```mermaid\nflowchart LR\n  A[Hi] --> B[Done]\n```\n\n```html\n<b style="display:block">In HTML</b><script>parent.ran = 1</script>\n```',
+				],
 			},
 			context,
 		);
@@ -76,9 +78,9 @@ it("recaps on request only", async () => {
 			);
 			const recaps = withTicks(await client.get(Recap, { session }, ctx), "send")!;
 			const first = await recaps.recap({ conversation: main, known: null }, ctx);
-			equal(first.lines?.length, 2);
+			equal(first.text?.includes("greeted Pi"), true);
 			const again = await recaps.recap({ conversation: main, known: first.upTo }, ctx);
-			equal(again.lines, null);
+			equal(again.text, null);
 		})(context);
 		await page.open(`/w/${pi}/${session}`);
 		await page.browser.wait("document.querySelector('[data-where-we-at-toggle]')");
@@ -106,6 +108,12 @@ it("recaps on request only", async () => {
 		await page.browser.wait("document.querySelector('[data-where-we-at] li')");
 		await page.browser.click("[data-where-we-at-refresh]:not([disabled])");
 		await page.browser.wait("document.querySelector('[data-where-we-at] li')");
+		// The diagram is drawn, the HTML stands in its frame, and its script never ran.
+		await page.browser.wait("document.querySelector('[data-where-we-at] svg g')");
+		await page.browser.wait(
+			"document.querySelector('[data-where-we-at] iframe')?.contentDocument?.querySelector('b')?.offsetHeight > 0",
+		);
+		equal(await page.browser.evaluate("window.ran === undefined"), true);
 		await page.browser.click("[data-where-we-at-close]");
 		await page.browser.wait("!document.querySelector('[data-where-we-at]')");
 	} finally {

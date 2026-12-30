@@ -1,3 +1,9 @@
+## [0.2.0]
+
+### Added
+
+- A recap can use Markdown, mermaid diagrams and HTML.
+
 ## [0.1.0]
 
 ### Added

@@ -83,7 +83,10 @@ it("recaps on request only", async () => {
 			equal(again.text, null);
 		})(context);
 		await page.open(`/w/${pi}/${session}`);
-		await page.browser.wait("document.querySelector('[data-where-we-at-toggle]')");
+		// The button stands right before Share.
+		await page.browser.wait(
+			"document.querySelector('[data-coding-here]')?.previousElementSibling?.querySelector('[data-where-we-at-toggle]')",
+		);
 		const thing = await t.host.root(async (ctx) => {
 			const one = await ctx.get(OneThing, { kind: SettingsKind.name });
 			return until(one.thing, (id) => id !== "", within("the settings", ctx));

@@ -13,10 +13,9 @@ const PER_MESSAGE = 4_000;
 const TRANSCRIPT = 30_000;
 
 type Input = {
-	readonly known: number | null;
 	readonly prompt: string;
 };
-type Result = { upTo: number; text: string | null };
+type Result = { upTo: number; text: string };
 
 const RecapTask = defineTask<Input, { phase: "ask" }, Result>({
 	name: whereWeAtPlugin.id("recap"),
@@ -29,7 +28,6 @@ const RecapTask = defineTask<Input, { phase: "ask" }, Result>({
 			try {
 				const page = await runtime.entries({ order: "descending" }, ENTRIES, undefined, context);
 				const upTo = Number(page.items[0]?.id ?? 0);
-				if (upTo === task.input.known) return finish({ upTo, text: null });
 				const transcript = transcriptOf(saidIn([...page.items].reverse()), TRANSCRIPT);
 				if (transcript === "") return finish({ upTo, text: "" });
 				const ref = (await runtime.agent(context)).model;
@@ -78,11 +76,15 @@ export default defineFacet((host) => {
 					const id = conversationId(conversation);
 					const found = await open.durable.conversation(id, ctx);
 					if (found === undefined) return { upTo: 0, text: "" };
+					// Nothing added since the caller's recap: answered without a task.
+					const newest = await found.entries({ order: "descending" }, 1, undefined, ctx);
+					const upTo = Number(newest.items[0]?.id ?? 0);
+					if (upTo === known) return { upTo, text: null };
 					const task = await found.commit(
 						(tx) =>
 							tx.createTask(
 								RecapTask,
-								{ known, prompt },
+								{ prompt },
 								{
 									ownership: { kind: "conversation" },
 									conversationId: id,

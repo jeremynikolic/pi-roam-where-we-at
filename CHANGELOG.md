@@ -1,3 +1,12 @@
+## [0.1.1]
+
+### Changed
+
+- Lighter on the page: browser storage is touched every few seconds at most, and the button's place is searched only
+  when it moved.
+- A recap that still stands is answered without starting a task.
+- One development dependency fewer; no runtime dependencies.
+
 ## [0.1.0]
 
 ### Added

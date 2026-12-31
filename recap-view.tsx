@@ -1,7 +1,7 @@
 // A recap as the pane shows it: Markdown (mermaid diagrams included, drawn by the page's own engines) and ```html
 // blocks, each in a frame that runs no script and loads nothing.
 import { imageLinks, Markdown } from "@earendil-works/elanor-markdown/react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 const HTML_BLOCK = /^```html[^\n]*\n([\s\S]*?)^```[ \t]*$/m;
 
@@ -30,17 +30,16 @@ const POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:";
 function HtmlBlock({ html }: { readonly html: string }) {
 	const [height, setHeight] = useState(0);
 	const [style, setStyle] = useState<string>();
+	// Kept across renders, so the colors are read once.
+	const read = useCallback((element: HTMLSpanElement | null) => {
+		if (element === null) return;
+		const { color, fontFamily, fontSize } = getComputedStyle(element);
+		setStyle(`body{margin:0;color:${color};font-family:${fontFamily};font-size:${fontSize}}`);
+	}, []);
 	return (
 		<>
 			{/* The frame takes the pane's colors and font, read where it stands. */}
-			<span
-				hidden
-				ref={(element) => {
-					if (element === null) return;
-					const { color, fontFamily, fontSize } = getComputedStyle(element);
-					setStyle(`body{margin:0;color:${color};font-family:${fontFamily};font-size:${fontSize}}`);
-				}}
-			/>
+			<span hidden ref={read} />
 			{style === undefined ? null : (
 				<iframe
 					onLoad={(event) => setHeight(event.currentTarget.contentDocument?.documentElement.scrollHeight ?? 0)}

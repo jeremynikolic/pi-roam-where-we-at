@@ -33,6 +33,7 @@ function SummaryPart({ where }: ComposerButtonProps) {
 }
 
 const READ = [] as const;
+const RECORD_MS = 5_000;
 const SEEN = "jeremynikolic.where-we-at.seen.";
 const OPTIONS = ["options"] as const;
 const KEPT = "jeremynikolic.where-we-at.kept.";
@@ -97,6 +98,8 @@ function useShareSlot(anchor: HTMLElement | null): HTMLElement | null {
 		// The row lets presses through to the transcript but for its own children.
 		host.style.pointerEvents = "auto";
 		const place = () => {
+			// Runs on every change in the frame, each delta of a streaming answer too: nothing to search while in place.
+			if (host.isConnected && host.nextElementSibling?.hasAttribute("data-coding-here")) return;
 			// The main conversation's dock comes first in the frame.
 			const share = frame.querySelector("[data-coding-here]");
 			if (share === null) {
@@ -145,9 +148,12 @@ function useReturn(session: SessionId | undefined, back: () => void): void {
 		if (session === undefined || autoOpen === undefined || staleMinutes === undefined) return;
 		const key = SEEN + session;
 		// Recorded also while auto-open is off, so turning it on doesn't count old visits.
+		// Pointer moves and scrolls come many times a second: storage is touched once per `RECORD_MS` at most.
+		let recorded = 0;
 		const here = () => {
-			if (document.visibilityState !== "visible") return;
 			const now = Date.now();
+			if (now - recorded < RECORD_MS || document.visibilityState !== "visible") return;
+			recorded = now;
 			const stored = localStorage.getItem(key);
 			const returned = isReturn(stored === null ? null : Number(stored), now, staleMinutes * 60_000);
 			localStorage.setItem(key, String(now));

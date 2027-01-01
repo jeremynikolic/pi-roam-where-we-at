@@ -5,7 +5,7 @@ what is waiting on you.
 
 ![A session with the recap pane open: a short text and a diagram, the parchment button beside Share](docs/screenshot.png)
 
-- A parchment button (beside Share; beside Send in a subagent's composer) opens it in a floating pane, with a Refresh
+- A parchment button (beside Share; under a subagent's composer) opens it in a floating pane, with a Refresh
   button.
 - It can also open by itself when you come back to a session you left untouched for a while (off by default).
 - The recap uses what explains it best: plain text, lists and tables, mermaid diagrams or HTML. HTML runs no script

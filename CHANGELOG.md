@@ -1,3 +1,9 @@
+## [0.1.2]
+
+### Fixed
+
+- On a narrow window or a phone, with other plugins' buttons beside Send, the pane closed as soon as it opened.
+
 ## [0.1.1]
 
 ### Changed

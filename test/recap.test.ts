@@ -1,7 +1,7 @@
 // A real server and worker with a scripted model: the button shows where a session was left, and hides it; it opens by itself only once the settings say so.
 
 import { equal } from "node:assert/strict";
-import { cp, mkdtemp } from "node:fs/promises";
+import { cp, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
@@ -36,8 +36,28 @@ await cp(fileURLToPath(new URL("../", import.meta.url)), ROOT, {
 	filter: (path) => !/node_modules|\.git$/.test(path),
 });
 
+// Two other plugins' buttons beside Send, before ours in plugin order: on a narrow window Roam then moves the rest
+// into its More menu, which closes at a pick.
+const OTHERS = await mkdtemp(join(tmpdir(), "other-buttons-"));
+await writeFile(
+	join(OTHERS, "plugin.json"),
+	JSON.stringify({ name: "aaa.buttons", version: "0.1.0", title: "Buttons", description: "Two buttons." }),
+);
+await writeFile(join(OTHERS, "package.json"), JSON.stringify({ name: "aaa-buttons", type: "module" }));
+await writeFile(
+	join(OTHERS, "web.tsx"),
+	`import { defineFacet, plugin } from "@earendil-works/pi-roam/v1";
+import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
+const buttons = plugin("aaa.buttons");
+export default defineFacet((_host, self) => {
+	for (const name of ["one", "two"])
+		composerPart(self, { slot: "controls", part: buttons.id(name), component: () => <button type="button">{name}</button> });
+});
+`,
+);
+
 it("recaps on request only", async () => {
-	const page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
+	const page = await openPage({ plugins: [ROOT, OTHERS, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
 	const t = page.server;
 	try {
 		const me = page.as;
@@ -119,6 +139,13 @@ it("recaps on request only", async () => {
 		equal(await page.browser.evaluate("window.ran === undefined"), true);
 		await page.browser.click("[data-where-we-at-close]");
 		await page.browser.wait("!document.querySelector('[data-where-we-at]')");
+		// A narrow window: the button still shows and its pane stays open.
+		await page.browser.size({ ...DESKTOP, width: 700 });
+		await page.open(`/w/${pi}/${session}`);
+		await page.browser.click("[data-where-we-at-toggle]");
+		await page.browser.wait("document.querySelector('[data-where-we-at] li')");
+		await new Promise((done) => setTimeout(done, 1_000));
+		equal(await page.browser.evaluate("document.querySelector('[data-where-we-at]') !== null"), true);
 	} finally {
 		await page.close(context);
 	}

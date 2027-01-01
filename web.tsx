@@ -1,7 +1,7 @@
 // "Where you left off": a sheet opened by a parchment button (beside Share for the main thread, beside Send in
 // a subagent's composer), and, where the options say so, by itself on a return to a stale session (main thread).
 // The recap is asked for only while the pane is open.
-import { Button, IconButton, Tooltip } from "@earendil-works/elanor-react";
+import { IconButton, Tooltip } from "@earendil-works/elanor-react";
 import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
 import { RefreshIcon, SheetFrame, thingPage, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
@@ -268,17 +268,18 @@ function SummaryPane({
 				) : (
 					<RecapView text={text} />
 				)}
-				{/* The sheet's action as Roam's dialogs set theirs: the full width, under the content. */}
-				<Button
-					data-where-we-at-refresh=""
-					disabled={!recaps || pending}
-					hierarchy="secondary"
-					onClick={refresh}
-					style={{ width: "100%", marginBlockStart: "var(--semantic-dimension-space-gap-large)" }}
-				>
-					<RefreshIcon />
-					{t("refresh")}
-				</Button>
+				<div style={{ display: "flex", justifyContent: "flex-end" }}>
+					<IconButton
+						aria-label={t("refresh")}
+						data-where-we-at-refresh=""
+						density="default"
+						disabled={!recaps || pending}
+						hierarchy="tertiary"
+						onClick={refresh}
+					>
+						<RefreshIcon />
+					</IconButton>
+				</div>
 			</div>
 		</SheetFrame>
 	);

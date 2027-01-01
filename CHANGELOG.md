@@ -1,3 +1,9 @@
+## [0.1.7]
+
+### Changed
+
+- Refresh is a small icon button at the right, under the recap.
+
 ## [0.1.6]
 
 ### Fixed

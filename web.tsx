@@ -268,7 +268,14 @@ function SummaryPane({
 				) : (
 					<RecapView text={text} />
 				)}
-				<Button data-where-we-at-refresh="" disabled={!recaps || pending} hierarchy="tertiary" onClick={refresh}>
+				{/* The sheet's action as Roam's dialogs set theirs: the full width, under the content. */}
+				<Button
+					data-where-we-at-refresh=""
+					disabled={!recaps || pending}
+					hierarchy="secondary"
+					onClick={refresh}
+					style={{ width: "100%", marginBlockStart: "var(--semantic-dimension-space-gap-large)" }}
+				>
 					<RefreshIcon />
 					{t("refresh")}
 				</Button>

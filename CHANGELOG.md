@@ -1,3 +1,9 @@
+## [0.1.6]
+
+### Fixed
+
+- Refresh is a full-width button under the recap, as the actions of Roam's dialogs are.
+
 ## [0.1.5]
 
 ### Fixed

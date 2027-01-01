@@ -1,3 +1,9 @@
+## [0.1.5]
+
+### Fixed
+
+- The recap is set in the chat's typeface, not Markdown's serif.
+
 ## [0.1.4]
 
 ### Changed

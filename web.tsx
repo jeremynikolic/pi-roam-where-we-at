@@ -6,7 +6,7 @@ import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-ro
 import { RefreshIcon, SheetFrame, thingPage, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useCallback, useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { isReturn } from "./away.ts";
 import { Options, Recap, SettingsKind } from "./contract.ts";
@@ -43,6 +43,12 @@ function PanePart({ where }: ComposerButtonProps) {
 }
 
 const READ = [] as const;
+/** As the chat's answers: Markdown's prose in the interface's typeface, not its serif, and selectable. */
+const CHAT_TYPE = {
+	"--semantic-typography-prose-primary-font-family": "var(--semantic-typography-ui-primary-font-family)",
+	"--semantic-typography-prose-secondary-font-family": "var(--semantic-typography-ui-secondary-font-family)",
+	userSelect: "text",
+} as CSSProperties;
 const RECORD_MS = 5_000;
 const SEEN = "jeremynikolic.where-we-at.seen.";
 const OPTIONS = ["options"] as const;
@@ -254,7 +260,7 @@ function SummaryPane({
 			{/* The sheet stands in the composer's tree, which keeps presses from moving the focus: not these, so the
 			    recap's words can be selected. */}
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: no control of its own. */}
-			<div data-where-we-at="" onMouseDown={(event) => event.stopPropagation()}>
+			<div data-where-we-at="" onMouseDown={(event) => event.stopPropagation()} style={CHAT_TYPE}>
 				{problem !== undefined ? (
 					<p role="alert">{problem}</p>
 				) : text === null || text === "" ? (

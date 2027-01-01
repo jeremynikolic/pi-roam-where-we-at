@@ -131,6 +131,10 @@ it("recaps on request only", async () => {
 		await page.browser.wait("document.querySelector('[data-where-we-at] li')");
 		await page.browser.click("[data-where-we-at-refresh]:not([disabled])");
 		await page.browser.wait("document.querySelector('[data-where-we-at] li')");
+		// Set in the chat's own typeface.
+		const font = (selector: string) =>
+			page.browser.evaluate(`getComputedStyle(document.querySelector('${selector}')).fontFamily`);
+		equal(await font("[data-where-we-at] li"), await font("[data-transcript-markdown] li"));
 		// The diagram is drawn, the HTML stands in its frame, and its script never ran.
 		await page.browser.wait("document.querySelector('[data-where-we-at] svg g')");
 		await page.browser.wait(

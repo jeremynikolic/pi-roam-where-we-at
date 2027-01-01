@@ -142,10 +142,15 @@ it("recaps on request only", async () => {
 		// A narrow window: the button still shows and its pane stays open.
 		await page.browser.size({ ...DESKTOP, width: 700 });
 		await page.open(`/w/${pi}/${session}`);
-		await page.browser.click("[data-where-we-at-toggle]");
+		await page.browser.click("[data-composer-more]");
+		await page.browser.click("[data-composer-more-popup] [data-where-we-at-toggle]");
 		await page.browser.wait("document.querySelector('[data-where-we-at] li')");
 		await new Promise((done) => setTimeout(done, 1_000));
 		equal(await page.browser.evaluate("document.querySelector('[data-where-we-at]') !== null"), true);
+		// The menu closed, and nothing of ours shows under the composer.
+		equal(await page.browser.evaluate("document.querySelector('[data-composer-more-popup]') === null"), true);
+		equal(await page.browser.evaluate("document.querySelector('[data-composer-below]')?.offsetHeight ?? 0"), 0);
+		await page.browser.screenshot("/tmp/where-narrow.png");
 	} finally {
 		await page.close(context);
 	}

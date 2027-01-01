@@ -1,5 +1,5 @@
-// "Where you left off": a floating pane opened by a parchment button (beside Share for the main thread, under a
-// subagent's composer), and, where the options say so, by itself on a return to a stale session (main thread).
+// "Where you left off": a floating pane opened by a parchment button (beside Share for the main thread, beside Send in
+// a subagent's composer), and, where the options say so, by itself on a return to a stale session (main thread).
 // The recap is asked for only while the pane is open.
 import { IconButton, Tooltip } from "@earendil-works/elanor-react";
 import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
@@ -11,14 +11,15 @@ import { createPortal } from "react-dom";
 import { isReturn } from "./away.ts";
 import { Options, Recap, SettingsKind } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { usePane } from "./open-panes.ts";
 import { whereWeAtPlugin } from "./plugin.ts";
 import { RecapView } from "./recap-view.tsx";
 import { SETTINGS_READ, Settings } from "./settings.tsx";
 
 export default defineFacet((_host, self) => {
-	// The row under the composer, not beside Send: there a narrow window moves a button past the second into a More menu,
-	// which closes at a pick and takes the pane with it.
-	composerPart(self, { slot: "below", part: whereWeAtPlugin.id("toggle"), component: SummaryPart });
+	composerPart(self, { slot: "controls", part: whereWeAtPlugin.id("toggle"), component: ButtonPart });
+	// The pane's own place, which draws nothing in the composer: the row under it is never moved into a menu.
+	composerPart(self, { slot: "below", part: whereWeAtPlugin.id("pane"), component: PanePart });
 	thingPage(self, SettingsKind, {
 		title: messages.message("settings"),
 		icon: ParchmentIcon,
@@ -29,9 +30,16 @@ export default defineFacet((_host, self) => {
 });
 
 /** The button, in every thread's composer: each shows its own thread's summary. */
-function SummaryPart({ where }: ComposerButtonProps) {
+function ButtonPart({ where }: ComposerButtonProps) {
 	const { session, conversation } = where;
 	return session === undefined ? null : <SummaryToggle conversation={conversation} key={session} session={session} />;
+}
+
+function PanePart({ where }: ComposerButtonProps) {
+	const { session, conversation } = where;
+	return session === undefined || conversation === undefined ? null : (
+		<PaneHost conversation={conversation} key={`${session}.${conversation}`} session={session} />
+	);
 }
 
 const READ = [] as const;
@@ -50,9 +58,7 @@ function SummaryToggle({
 	const main = useMainConversation(session);
 	const { t } = useMessages(messages);
 	const isMain = main.kind === "ready" && main.main === conversation;
-	const [open, setOpen] = useState(false);
-	const back = useCallback(() => setOpen(true), []);
-	useReturn(isMain ? session : undefined, back);
+	const [open, setOpen] = usePane(`${session}.${conversation}`);
 	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 	const slot = useShareSlot(isMain ? anchor : null);
 	if (main.kind !== "ready" || conversation === undefined) return null;
@@ -82,14 +88,29 @@ function SummaryToggle({
 		<>
 			<span hidden ref={setAnchor} />
 			{slot === null ? button : createPortal(button, slot)}
-			{open ? <SummaryPane conversation={conversation} onClose={() => setOpen(false)} session={session} /> : null}
 		</>
 	);
 }
 
+/** The thread's pane while it is open, and its opening by itself on a return. */
+function PaneHost({
+	session,
+	conversation,
+}: {
+	readonly session: SessionId;
+	readonly conversation: NonNullable<ComposerButtonProps["where"]["conversation"]>;
+}) {
+	const main = useMainConversation(session);
+	const isMain = main.kind === "ready" && main.main === conversation;
+	const [open, setOpen] = usePane(`${session}.${conversation}`);
+	const back = useCallback(() => setOpen(true), [setOpen]);
+	useReturn(isMain ? session : undefined, back);
+	return open ? <SummaryPane conversation={conversation} onClose={() => setOpen(false)} session={session} /> : null;
+}
+
 /**
  * A place right before the frame's Share chip, found from `anchor` in the composer; `null` while there is no chip (the
- * button then stays under the composer). Pi Roam has no extension point in that row, so it is found in the page.
+ * button then stays beside Send). Pi Roam has no extension point in that row, so it is found in the page.
  */
 function useShareSlot(anchor: HTMLElement | null): HTMLElement | null {
 	const [slot, setSlot] = useState<HTMLElement | null>(null);

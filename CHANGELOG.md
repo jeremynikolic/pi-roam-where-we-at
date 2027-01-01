@@ -1,3 +1,10 @@
+## [0.1.3]
+
+### Fixed
+
+- The button is back beside Send (in the ⋯ menu on a narrow window), not under the input, and the pane stays open when
+  the menu closes.
+
 ## [0.1.2]
 
 ### Fixed

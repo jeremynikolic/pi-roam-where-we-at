@@ -137,7 +137,7 @@ it("recaps on request only", async () => {
 			"document.querySelector('[data-where-we-at] iframe')?.contentDocument?.querySelector('b')?.offsetHeight > 0",
 		);
 		equal(await page.browser.evaluate("window.ran === undefined"), true);
-		await page.browser.click("[data-where-we-at-close]");
+		await page.browser.click("[data-sheet-close]");
 		await page.browser.wait("!document.querySelector('[data-where-we-at]')");
 		// A narrow window: the button still shows and its pane stays open.
 		await page.browser.size({ ...DESKTOP, width: 700 });

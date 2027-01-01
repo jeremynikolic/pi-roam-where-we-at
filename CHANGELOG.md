@@ -1,3 +1,9 @@
+## [0.1.4]
+
+### Changed
+
+- The recap opens in Roam's own dialog (a full-screen drawer on a phone), and the icon takes the theme's color.
+
 ## [0.1.3]
 
 ### Fixed

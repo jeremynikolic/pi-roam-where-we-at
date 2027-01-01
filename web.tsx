@@ -1,9 +1,9 @@
-// "Where you left off": a floating pane opened by a parchment button (beside Share for the main thread, beside Send in
+// "Where you left off": a sheet opened by a parchment button (beside Share for the main thread, beside Send in
 // a subagent's composer), and, where the options say so, by itself on a return to a stale session (main thread).
 // The recap is asked for only while the pane is open.
-import { IconButton, Tooltip } from "@earendil-works/elanor-react";
+import { Button, IconButton, Tooltip } from "@earendil-works/elanor-react";
 import { defineFacet, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
-import { CloseIcon, RefreshIcon, thingPage, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { RefreshIcon, SheetFrame, thingPage, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useState } from "react";
@@ -150,10 +150,10 @@ function ParchmentIcon() {
 	const size = "var(--semantic-dimension-size-icon)";
 	return (
 		<svg aria-hidden="true" fill="none" style={{ width: size, height: size }} viewBox="0 0 24 24">
-			<g stroke="#8a6a3f" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5">
-				<path d="M7 3h11.5v14.5a3.5 3.5 0 0 1-3.5 3.5H6a3 3 0 0 0 1-2.2Z" fill="#f1e0b5" />
-				<path d="M18.5 3a2.5 2.5 0 0 1 2.5 2.5V7h-2.5" fill="#dcc188" />
-				<path d="M3 17h10v1.5A2.5 2.5 0 0 0 15.5 21H5.5A2.5 2.5 0 0 1 3 18.5Z" fill="#dcc188" />
+			<g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5">
+				<path d="M7 3h11.5v14.5a3.5 3.5 0 0 1-3.5 3.5H6a3 3 0 0 0 1-2.2Z" />
+				<path d="M18.5 3a2.5 2.5 0 0 1 2.5 2.5V7h-2.5" />
+				<path d="M3 17h10v1.5A2.5 2.5 0 0 0 15.5 21H5.5A2.5 2.5 0 0 1 3 18.5Z" />
 				<path d="M10 7.5h5.5M10 10.5h5.5M10 13.5h3.5" />
 			</g>
 		</svg>
@@ -248,54 +248,25 @@ function SummaryPane({
 		};
 	}, [recaps, overlap, session, conversation, refreshed, prompt]);
 	const problem = hold.kind === "failed" ? hold.error : failed;
-	return createPortal(
-		<aside
-			aria-label={t("title")}
-			data-where-we-at=""
-			style={{
-				position: "fixed",
-				insetBlockStart: "50%",
-				left: "50%",
-				transform: "translate(-50%, -50%)",
-				zIndex: 50,
-				boxSizing: "border-box",
-				width: "min(44rem, calc(100vw - 2rem))",
-				maxHeight: "70vh",
-				overflowY: "auto",
-				padding: "0.75rem 1rem",
-				background: "var(--semantic-color-background-surface)",
-				color: "var(--semantic-color-text-primary)",
-				border: "1px solid var(--semantic-color-border-edge)",
-				borderRadius: "var(--semantic-dimension-radius-medium)",
-				boxShadow: "var(--semantic-shadow-popup)",
-				font: "var(--semantic-typography-ui-secondary)",
-			}}
-		>
-			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-				<strong>{t("title")}</strong>
-				<div style={{ display: "flex" }}>
-					<IconButton
-						aria-label={t("refresh")}
-						data-where-we-at-refresh=""
-						disabled={!recaps || pending}
-						hierarchy="tertiary"
-						onClick={refresh}
-					>
-						<RefreshIcon />
-					</IconButton>
-					<IconButton aria-label={t("close")} data-where-we-at-close="" hierarchy="tertiary" onClick={onClose}>
-						<CloseIcon />
-					</IconButton>
-				</div>
+	return (
+		// Roam's own overlay: a dialog on a wide screen, a drawer on a phone, drawn with the theme.
+		<SheetFrame onClose={onClose} title={t("title")}>
+			{/* The sheet stands in the composer's tree, which keeps presses from moving the focus: not these, so the
+			    recap's words can be selected. */}
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: no control of its own. */}
+			<div data-where-we-at="" onMouseDown={(event) => event.stopPropagation()}>
+				{problem !== undefined ? (
+					<p role="alert">{problem}</p>
+				) : text === null || text === "" ? (
+					<p>{text === null ? t("loading") : t("empty")}</p>
+				) : (
+					<RecapView text={text} />
+				)}
+				<Button data-where-we-at-refresh="" disabled={!recaps || pending} hierarchy="tertiary" onClick={refresh}>
+					<RefreshIcon />
+					{t("refresh")}
+				</Button>
 			</div>
-			{problem !== undefined ? (
-				<p role="alert">{problem}</p>
-			) : text === null || text === "" ? (
-				<p>{text === null ? t("loading") : t("empty")}</p>
-			) : (
-				<RecapView text={text} />
-			)}
-		</aside>,
-		document.body,
+		</SheetFrame>
 	);
 }

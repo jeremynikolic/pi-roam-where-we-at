@@ -4,7 +4,6 @@ import { whereWeAtPlugin } from "./plugin.ts";
 export const messages = whereWeAtPlugin.messages({
 	en: {
 		title: "Where we at",
-		close: "Close",
 		refresh: "Refresh",
 		loading: "Catching you up…",
 		empty: "Nothing to recap yet.",
@@ -21,7 +20,6 @@ export const messages = whereWeAtPlugin.messages({
 	},
 	de: {
 		title: "Wo stehen wir",
-		close: "Schließen",
 		refresh: "Aktualisieren",
 		loading: "Wird zusammengefasst…",
 		empty: "Noch nichts zusammenzufassen.",
